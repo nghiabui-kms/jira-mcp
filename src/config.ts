@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_ZEPHYR_BASE_URL } from "./zephyr/client.js";
 
 const schema = z.object({
   JIRA_BASE_URL: z
@@ -26,6 +27,14 @@ const schema = z.object({
   CONFIG_FILE: z.string().default("./jira-mcp.config.json"),
   // Folder add_comment may read attachments from; unset = attachments disabled.
   ATTACHMENTS_DIR: z.string().optional(),
+  // Zephyr Squad API keys; unset = zephyr_get_test_steps is not registered.
+  ZEPHYR_ACCESS_KEY: z.string().optional(),
+  ZEPHYR_SECRET_KEY: z.string().optional(),
+  ZEPHYR_BASE_URL: z
+    .string()
+    .url()
+    .default(DEFAULT_ZEPHYR_BASE_URL)
+    .transform((s) => s.replace(/\/+$/, "")),
 });
 
 export type Config = z.infer<typeof schema>;

@@ -3,7 +3,7 @@
 MCP server chạy qua Streamable HTTP, dùng được làm custom connector trên claude.ai.
 Giai đoạn hiện tại: **API token + chạy local + Cloudflare tunnel** để dùng thử.
 
-## Tool (41)
+## Tool (45)
 
 | Nhóm | Đọc | Ghi |
 |---|---|---|
@@ -14,6 +14,7 @@ Giai đoạn hiện tại: **API token + chạy local + Cloudflare tunnel** đ�
 | Reports | `get_sprint_summary`, `get_velocity`, `get_cycle_time`, `get_time_report`, `get_epic_progress` | |
 | Bulk | | `bulk_update_issues` |
 | Filters | `list_filters`, `run_filter` | |
+| Zephyr Squad | `zephyr_get_test_steps` (chỉ khi có key) | |
 
 ⚠ = có `destructiveHint`. Không có tool xóa issue, sprint, board hay project (`remove_issue_link` chỉ xóa link, `delete_worklog` chỉ xóa một worklog, `delete_comment` chỉ xóa một comment).
 
@@ -30,6 +31,16 @@ Giai đoạn hiện tại: **API token + chạy local + Cloudflare tunnel** đ�
 - Đặt ảnh/file vào giữa comment: viết một dòng chỉ chứa `{{attachment:N}}` trong `body` (N đếm từ 1: các file trong `attachments` theo thứ tự, rồi tới ảnh clipboard). File không được đặt chỗ thì nằm cuối comment.
 - `edit_comment` thay toàn bộ chữ của comment (id lấy từ `get_issue`), nhận `attachments` / `clipboardImage` / `{{attachment:N}}` như `add_comment`. Ảnh đã có trong comment được giữ lại: đánh số 1.. theo thứ tự các dấu `[attachment]` trong `get_issue`, đặt lại chỗ bằng dòng `{{existing:N}}`, bỏ bằng `removeExisting: [N]`, không nhắc tới thì nằm cuối. Comment có ảnh nằm trong bảng/list/panel thì bị từ chối để không mất ảnh. Định dạng khác Markdown không biểu diễn được (panel, màu chữ…) sẽ mất khi sửa.
 - `delete_comment` xóa một comment, không hoàn tác được; file nó hiện vẫn còn trong attachment của issue.
+
+## Zephyr Squad: đọc test step
+
+`zephyr_get_test_steps` trả Step / Test Data / Expected Result của 1–20 issue loại Test (Zephyr Squad Cloud bản cũ), dạng bảng Markdown (mặc định) hoặc JSON (`format: "json"`). Issue không phải Test hoặc bị lỗi thì báo riêng từng key, các key khác vẫn trả về.
+
+1. Lấy key: trong Jira mở **Apps → Zephyr Squad → API Keys**, tạo Access Key + Secret Key.
+2. Điền `ZEPHYR_ACCESS_KEY`, `ZEPHYR_SECRET_KEY` vào `.env` rồi khởi động lại server. Không đặt thì tool không được đăng ký, các tool khác chạy bình thường. Key phải của đúng tài khoản trong `JIRA_EMAIL` (JWT dùng accountId của `/myself`).
+3. Kiểm tra key và xem shape response thật: `npx tsx --env-file=.env scripts/zephyr-spike.ts PRUIGO-9114`.
+
+Ví dụ prompt: "Lấy test step của PRUIGO-9114 và ANDPARTNERS-1893, so với script Katalon này."
 
 ## An toàn khi ghi
 
@@ -162,7 +173,8 @@ src/
   reports/sprint.ts Tính toán sprint (thuần, không gọi API)
   util/pool.ts      mapLimit: giới hạn số request song song
   reports/cycle.ts  Cycle time + thống kê; reports/time.ts: cửa sổ thời gian, gom giờ
-  tools/            issues, agile (sprint), worklogs, meta, backlog, links, reports, history, time, epics, bulk, filters; context.ts (helper chung)
+  zephyr/client.ts  Zephyr Squad API (JWT/qsh, test steps): chỗ duy nhất biết URL Zephyr
+  tools/            issues, agile (sprint), worklogs, meta, backlog, links, reports, history, time, epics, bulk, filters, zephyr; context.ts (helper chung)
 test/               vitest, fetch được giả lập (không gọi mạng)
 ```
 

@@ -61,6 +61,7 @@ export function testContext(opts: { settings?: unknown; templates?: Templates; c
     READ_ONLY: false,
     ALLOWED_PROJECTS: [],
     CONFIG_FILE: "./none.json",
+    ZEPHYR_BASE_URL: "https://z.example/connect",
     ...opts.config,
   };
   const jira = new JiraClient(new ApiTokenAuth(SITE, config.JIRA_EMAIL, config.JIRA_API_TOKEN));

@@ -12,6 +12,7 @@ import { registerMetaTools } from "./tools/meta.js";
 import { registerReportTools } from "./tools/reports.js";
 import { registerTimeTools } from "./tools/time.js";
 import { registerWorklogTools } from "./tools/worklogs.js";
+import { registerZephyrTools } from "./tools/zephyr.js";
 
 export function createMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer(
@@ -38,5 +39,6 @@ export function createMcpServer(ctx: ToolContext): McpServer {
   registerEpicTools(server, ctx);
   registerBulkTools(server, ctx);
   registerFilterTools(server, ctx);
+  registerZephyrTools(server, ctx);
   return server;
 }
