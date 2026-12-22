@@ -36,6 +36,7 @@ const WRITE_TOOLS = [
   "create_issue",
   "update_issue",
   "add_comment",
+  "reply_comment",
   "edit_comment",
   "delete_comment",
   "transition_issue",
@@ -58,7 +59,7 @@ describe("tool registration", () => {
     const { client } = await connect(testContext());
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
-    expect(names).toHaveLength(44);
+    expect(names).toHaveLength(45);
   });
 
   it("READ_ONLY=true hides every write tool", async () => {
@@ -368,6 +369,39 @@ describe("add_comment attachments", () => {
     await call("add_comment", { issueKey: "AUTOKAT-1", body: "x", attachments: [file("shot.png")] });
     const doc = (calls.at(-1)!.body as { body: { content: unknown[] } }).body;
     expect(doc.content[1]).toMatchObject({ type: "paragraph", content: [{ text: "shot.png", marks: [{ type: "link" }] }] });
+  });
+});
+
+describe("reply_comment", () => {
+  const PATH = "/rest/api/3/issue/AUTOKAT-1/comment";
+
+  it("posts with parentId after checking the parent exists", async () => {
+    const calls = fakeJira({ [`GET ${PATH}/700`]: { id: "700" }, [`POST ${PATH}`]: { id: "701", parentId: 700 } });
+    const { call } = await connect(testContext());
+    const res = await call("reply_comment", { issueKey: "AUTOKAT-1", commentId: "700", body: "ok" });
+    expect(res).toEqual({ issueKey: "AUTOKAT-1", commentId: "701", replyTo: "700" });
+    expect(calls.map((c) => c.method)).toEqual(["GET", "POST"]);
+    expect(calls[1].body).toEqual({
+      body: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "ok" }] }] },
+      parentId: "700",
+    });
+  });
+
+  it("warns when Jira does not confirm the parent", async () => {
+    fakeJira({ [`GET ${PATH}/700`]: { id: "700" }, [`POST ${PATH}`]: { id: "701" } });
+    const { call } = await connect(testContext());
+    const res = await call("reply_comment", { issueKey: "AUTOKAT-1", commentId: "700", body: "ok" });
+    expect(res).toMatchObject({ commentId: "701", warnings: [expect.stringMatching(/did not confirm/)] });
+  });
+
+  it("uploads and posts nothing when the parent is missing or the project is not allowed", async () => {
+    const calls = fakeJira({});
+    const { call } = await connect(testContext());
+    await expect(call("reply_comment", { issueKey: "AUTOKAT-1", commentId: "700", clipboardImage: true })).rejects.toThrow();
+    expect(calls.map((c) => c.method)).toEqual(["GET"]);
+    const blocked = await connect(testContext({ config: { ALLOWED_PROJECTS: ["OTHER"] } }));
+    await expect(blocked.call("reply_comment", { issueKey: "AUTOKAT-1", commentId: "700", body: "x" })).rejects.toThrow(/ALLOWED_PROJECTS/);
+    expect(calls).toHaveLength(1);
   });
 });
 
