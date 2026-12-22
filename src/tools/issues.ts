@@ -371,6 +371,38 @@ export function registerIssueTools(server: McpServer, ctx: ToolContext): void {
   });
 
   defineTool(server, ctx, {
+    name: "reply_comment",
+    title: "Reply to comment",
+    description:
+      "Reply to a comment of an issue, in its thread (comment id from get_issue; plain text with simple Markdown). " +
+      "If the result has a warning, tell the user: the reply may have been posted outside the thread. " +
+      ATTACH_HELP,
+    input: {
+      issueKey,
+      commentId: z.string().regex(/^\d+$/, "Numeric comment id").describe("Comment to reply to"),
+      body: z.string().optional().describe("Reply text; may be empty when attaching files"),
+      ...commentInput,
+    },
+    write: true,
+    idempotent: false,
+    run: async ({ issueKey, commentId, body, attachments, clipboardImage }) => {
+      assertWritable(ctx, [issueKey]);
+      const path = `/rest/api/3/issue/${issueKey}/comment`;
+      // Fails on a wrong id before anything is uploaded or posted.
+      await jira.get(`${path}/${commentId}`);
+      const { doc, uploaded } = await commentDoc(issueKey, { body, attachments, clipboardImage });
+      // shortcut: parentId is undocumented and Jira may ignore it, switch when Atlassian ships an official reply API.
+      const res = await jira.post<{ id: string; parentId?: string | number }>(path, { body: doc, parentId: commentId });
+      return withWarnings(
+        { issueKey, commentId: res.id, replyTo: commentId, ...(uploaded.length ? { attachments: uploaded } : {}) },
+        String(res.parentId) === commentId
+          ? []
+          : [`Posted, but Jira did not confirm it as a reply to ${commentId}; check the thread in Jira. Do not post it again.`],
+      );
+    },
+  });
+
+  defineTool(server, ctx, {
     name: "edit_comment",
     title: "Edit comment",
     description:
